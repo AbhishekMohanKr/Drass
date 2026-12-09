@@ -19,6 +19,8 @@ import {
   ArrowUpRight,
   Sun,
   Moon,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 import {
   WATCHLISTS,
@@ -28,8 +30,10 @@ import {
   ELIGIBLE_HOLDINGS,
   INITIAL_PORTFOLIO,
   INITIAL_ORDERS,
+  EOD_UNMATCHED_ORDERS,
   PAST_ORDERS,
 } from './exchangeData.js';
+import { useReviewer } from './ReviewerContext.jsx';
 
 function formatInr(n, decimals = 2) {
   return Number(n || 0).toLocaleString('en-IN', {
@@ -89,6 +93,7 @@ export default function ExchangePage({
   onBackToLanding,
   onOpenAccountModal,
 }) {
+  const { activeScenario, scenarioTrigger } = useReviewer();
   const [activeTab, setActiveTab] = useState('live'); // 'live' | 'market' | 'offer' | 'borrow' | 'portfolio' | 'orders' | 'past'
   const [watchlistKey, setWatchlistKey] = useState('Nifty 50');
   const [watchlistSearch, setWatchlistSearch] = useState('');
@@ -109,6 +114,10 @@ export default function ExchangePage({
   const [ticketIsMarket, setTicketIsMarket] = useState(true);
   const [ticketTenure, setTicketTenure] = useState('series'); // 'series' | 'month' | 'long'
   const [ticketEstimatorOpen, setTicketEstimatorOpen] = useState(false);
+  const [ticketError, setTicketError] = useState('');
+  const [qtyClampNotice, setQtyClampNotice] = useState('');
+  const [unpledgeSheetOpen, setUnpledgeSheetOpen] = useState(false);
+  const [staleQuotePrompt, setStaleQuotePrompt] = useState(null);
   const [availableFunds, setAvailableFunds] = useState(10000);
   const [toastMsg, setToastMsg] = useState('');
 
@@ -164,6 +173,67 @@ export default function ExchangePage({
     const timer = setInterval(() => refreshFeeds(false), 30000);
     return () => clearInterval(timer);
   }, [refreshFeeds]);
+
+  useEffect(() => {
+    if (scenarioTrigger === 0) return;
+    setSelectedStock(null);
+    setOrderTicket(null);
+    setTicketError('');
+    setQtyClampNotice('');
+    setUnpledgeSheetOpen(false);
+    setStaleQuotePrompt(null);
+    setToastMsg('');
+    setTableSearch('');
+    setSelectedSymbol('');
+    setShowEmptyOffer(false);
+    setShowEmptyPortfolio(false);
+    setAvailableFunds(10000);
+    setPortfolio(INITIAL_PORTFOLIO);
+    window.scrollTo(0, 0);
+
+    const relianceBase = ELIGIBLE_HOLDINGS[0];
+
+    if (activeScenario === 'happy') {
+      setActiveTab('offer');
+      setOrders(INITIAL_ORDERS);
+    } else if (activeScenario === 'edge1') {
+      const pledgedReliance = {
+        ...relianceBase,
+        qtyHeld: 200,
+        pledgedQty: 150,
+      };
+      setActiveTab('offer');
+      setOrders(INITIAL_ORDERS);
+      setTicketQty('50');
+      setTicketRent('18.50');
+      setTicketIsMarket(true);
+      setTicketTenure('series');
+      setTicketEstimatorOpen(false);
+      setOrderTicket({ mode: 'OFFER', item: pledgedReliance });
+    } else if (activeScenario === 'edge2') {
+      setActiveTab('offer');
+      setOrders(INITIAL_ORDERS);
+      setTicketQty('100');
+      setTicketRent('24.00');
+      setTicketIsMarket(false);
+      setTicketTenure('series');
+      setTicketEstimatorOpen(false);
+      setOrderTicket({ mode: 'OFFER', item: relianceBase });
+    } else if (activeScenario === 'edge3') {
+      const kaynes = LIVE_DEMAND_ROWS.find((r) => r.symbol === 'KAYNES') || LIVE_DEMAND_ROWS[0];
+      setActiveTab('live');
+      setOrders(INITIAL_ORDERS);
+      setTicketQty('40');
+      setTicketRent(kaynes.rentPerShare.toFixed(2));
+      setTicketIsMarket(true);
+      setTicketTenure('series');
+      setTicketEstimatorOpen(false);
+      setOrderTicket({ mode: 'RENT', item: kaynes, stalePending: true });
+    } else if (activeScenario === 'edge4') {
+      setActiveTab('orders');
+      setOrders(EOD_UNMATCHED_ORDERS);
+    }
+  }, [activeScenario, scenarioTrigger]);
 
   const niftyQuote = liveQuotes['^NSEI'] || { ltp: 25935.35, change: 14.15, pct: 0.05 };
 
@@ -246,30 +316,34 @@ export default function ExchangePage({
   const openTicket = (mode, item) => {
     const defaultRent =
       item.rentPerShare ?? item.lastOffer ?? item.bestBid ?? item.suggestedRent ?? 0.5;
-    const defaultQty = mode === 'BORROW' ? 1 : item.qtyHeld ? Math.min(item.qtyHeld, 100) : 100;
+    const freeQty =
+      typeof item.qtyHeld === 'number'
+        ? Math.max(0, item.qtyHeld - (item.pledgedQty || 0))
+        : null;
+    const defaultQty =
+      mode === 'BORROW'
+        ? 1
+        : freeQty !== null
+          ? Math.max(1, freeQty)
+          : 100;
     setTicketQty(String(defaultQty));
     setTicketRent(Number(defaultRent).toFixed(2));
     setTicketIsMarket(true);
     setTicketTenure('series');
     setTicketEstimatorOpen(false);
+    setTicketError('');
+    setQtyClampNotice('');
+    setStaleQuotePrompt(null);
     setOrderTicket({ mode, item });
   };
 
-  const submitTicket = (e) => {
-    e.preventDefault();
-    if (!orderTicket) return;
-    const qty = Math.max(1, Number(ticketQty) || 0);
-    const baseFee =
-      orderTicket.item.rentPerShare ??
-      orderTicket.item.lastOffer ??
-      orderTicket.item.bestBid ??
-      orderTicket.item.suggestedRent ??
-      0.5;
-    const rent = ticketIsMarket ? Number(baseFee) : Math.max(0.05, Number(ticketRent) || 0);
-    const { mode, item } = orderTicket;
+  const finalizeOrderSubmit = (mode, item, qty, rent) => {
     const expiry = TENURE_EXPIRY_MAP[ticketTenure] || item.expiry || '05 Jan 2027';
     const now = new Date();
     const time = now.toTimeString().slice(0, 8);
+    const bestBid =
+      item.bestBid ?? item.rentPerShare ?? item.lastOffer ?? item.suggestedRent ?? 0.5;
+    const isInstantMatch = ticketIsMarket || (mode !== 'BORROW' && rent <= bestBid);
 
     const newOrder = {
       id: `ord-${Date.now().toString().slice(-4)}`,
@@ -279,7 +353,7 @@ export default function ExchangePage({
       expiry,
       qty,
       rentPerShare: rent,
-      status: ticketIsMarket ? 'Executed · NSE SLB' : 'Open on NSE SLB',
+      status: isInstantMatch ? 'Executed · NSE SLB' : 'Open on NSE SLB',
       time,
     };
 
@@ -289,7 +363,7 @@ export default function ExchangePage({
       setAvailableFunds((prev) => Math.max(0, prev - marginReq));
     }
 
-    if (ticketIsMarket) {
+    if (isInstantMatch) {
       setPortfolio((prev) => [
         {
           id: `pos-${Date.now().toString().slice(-4)}`,
@@ -307,7 +381,63 @@ export default function ExchangePage({
 
     setOrders((prev) => [newOrder, ...prev]);
     setOrderTicket(null);
-    notify(`${mode} order for ${qty} ${item.symbol} @ ₹${rent.toFixed(2)} submitted.`);
+    setTicketError('');
+    setQtyClampNotice('');
+    setStaleQuotePrompt(null);
+
+    if (isInstantMatch && mode !== 'BORROW') {
+      setActiveTab('portfolio');
+      setPortfolioSubTab('on_rent');
+      notify(`Confirmed: ${qty} ${item.symbol} shares lent @ ₹${rent.toFixed(2)}/sh.`);
+    } else {
+      notify(`${mode} order for ${qty} ${item.symbol} @ ₹${rent.toFixed(2)} submitted.`);
+    }
+  };
+
+  const submitTicket = (e) => {
+    e.preventDefault();
+    if (!orderTicket) return;
+    setTicketError('');
+    const qty = Math.max(1, Number(ticketQty) || 0);
+    const baseFee =
+      orderTicket.item.rentPerShare ??
+      orderTicket.item.lastOffer ??
+      orderTicket.item.bestBid ??
+      orderTicket.item.suggestedRent ??
+      0.5;
+    const rent = ticketIsMarket ? Number(baseFee) : Math.max(0.05, Number(ticketRent) || 0);
+    const { mode, item, stalePending } = orderTicket;
+
+    if ((mode === 'OFFER' || mode === 'RENT') && typeof item.pledgedQty === 'number') {
+      const freeQty = Math.max(0, item.qtyHeld - item.pledgedQty);
+      if (qty > freeQty) {
+        setTicketError(
+          freeQty === 0
+            ? `All ${item.qtyHeld} ${item.symbol} shares are pledged for margin collateral.`
+            : `Only ${freeQty} unpledged shares are available to lend.`
+        );
+        return;
+      }
+    }
+
+    if (!ticketIsMarket) {
+      const tickRemainder = Math.round((rent * 100) % 5);
+      if (tickRemainder !== 0) {
+        setTicketError('Custom rent fee must be in ₹0.05 tick increments.');
+        return;
+      }
+    }
+
+    if (stalePending && !staleQuotePrompt) {
+      const updatedBid = Number((baseFee * 0.86).toFixed(2));
+      setStaleQuotePrompt({
+        oldPrice: baseFee,
+        newPrice: updatedBid,
+      });
+      return;
+    }
+
+    finalizeOrderSubmit(mode, item, qty, rent);
   };
 
   const cancelOrder = (id) => {
@@ -815,36 +945,49 @@ export default function ExchangePage({
                       </tr>
                     </thead>
                     <tbody>
-                      {liveEligibleHoldings.map((h) => (
-                        <tr
-                          key={h.id}
-                          className={`ex-row-clickable ${selectedStock?.id === h.id ? 'is-active' : ''}`}
-                          onClick={() => setSelectedStock(h)}
-                        >
-                          <td>
-                            <div className="ex-name-cell">
-                              <b>{h.name}</b>
-                              <span className="expiry-pill">{h.expiry}</span>
-                            </div>
-                          </td>
-                          <td className="num">{h.qtyHeld}</td>
-                          <td className="num">₹{formatInr(h.spot)}</td>
-                          <td className="num">₹{h.bestBid.toFixed(2)}</td>
-                          <td className="num yield-col">₹{formatInr(h.qtyHeld * h.bestBid)}</td>
-                          <td className="act">
-                            <button
-                              type="button"
-                              className="ex-act-btn warn-act"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openTicket('OFFER', h);
-                              }}
-                            >
-                              Make Offer
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {liveEligibleHoldings.map((h) => {
+                        const pledged = h.pledgedQty || 0;
+                        const freeQty = Math.max(0, h.qtyHeld - pledged);
+                        return (
+                          <tr
+                            key={h.id}
+                            className={`ex-row-clickable ${selectedStock?.id === h.id ? 'is-active' : ''}`}
+                            onClick={() => setSelectedStock(h)}
+                          >
+                            <td>
+                              <div className="ex-name-cell">
+                                <div>
+                                  <b>{h.name}</b>
+                                  {pledged > 0 && (
+                                    <span className="pledge-badge">
+                                      {freeQty === 0
+                                        ? `${pledged} Pledged`
+                                        : `${freeQty} Free · ${pledged} Pledged`}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="expiry-pill">{h.expiry}</span>
+                              </div>
+                            </td>
+                            <td className="num">{h.qtyHeld}</td>
+                            <td className="num">₹{formatInr(h.spot)}</td>
+                            <td className="num">₹{h.bestBid.toFixed(2)}</td>
+                            <td className="num yield-col">₹{formatInr(h.qtyHeld * h.bestBid)}</td>
+                            <td className="act">
+                              <button
+                                type="button"
+                                className="ex-act-btn warn-act"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openTicket('OFFER', h);
+                                }}
+                              >
+                                Make Offer
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1242,15 +1385,48 @@ export default function ExchangePage({
                         <td className="num">{ord.qty}</td>
                         <td className="num">₹{ord.rentPerShare.toFixed(2)}</td>
                         <td className="num">{ord.time}</td>
-                        <td>{ord.status}</td>
+                        <td>
+                          <span className={`ord-status-text ${ord.unmatched ? 'neg' : ''}`}>
+                            {ord.status}
+                          </span>
+                          {ord.reason && <small className="ord-reason">{ord.reason}</small>}
+                        </td>
                         <td className="act">
-                          <button
-                            type="button"
-                            className="ex-act-btn neg-act"
-                            onClick={() => cancelOrder(ord.id)}
-                          >
-                            Cancel
-                          </button>
+                          {ord.unmatched ? (
+                            <div className="ex-act-pair">
+                              <button
+                                type="button"
+                                className="ex-act-btn primary-act"
+                                onClick={() =>
+                                  openTicket(ord.side, {
+                                    id: ord.id,
+                                    name: ord.name,
+                                    symbol: ord.symbol,
+                                    expiry: '02 Feb 2027',
+                                    rentPerShare: Number((ord.rentPerShare * 0.85).toFixed(2)),
+                                    spot: 1624,
+                                  })
+                                }
+                              >
+                                Re-offer
+                              </button>
+                              <button
+                                type="button"
+                                className="ex-act-btn neg-act"
+                                onClick={() => cancelOrder(ord.id)}
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="ex-act-btn neg-act"
+                              onClick={() => cancelOrder(ord.id)}
+                            >
+                              Cancel
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -1495,22 +1671,48 @@ export default function ExchangePage({
         const isBorrow = orderTicket.mode === 'BORROW';
         const spot = orderTicket.item.spot || 1000;
         const marketFee =
+          orderTicket.item.bestBid ??
           orderTicket.item.rentPerShare ??
           orderTicket.item.lastOffer ??
-          orderTicket.item.bestBid ??
           orderTicket.item.suggestedRent ??
-          0.5;
+          18.5;
+        const pledgedQty = orderTicket.item.pledgedQty || 0;
+        const hasHoldingBounds = typeof orderTicket.item.qtyHeld === 'number';
+        const maxFreeQty = hasHoldingBounds
+          ? Math.max(0, orderTicket.item.qtyHeld - pledgedQty)
+          : 500;
         const qtyNum = Math.max(1, Number(ticketQty) || 0);
-        const unitFee = ticketIsMarket ? Number(marketFee) : Math.max(0.05, Number(ticketRent) || 0);
-        const feesPayable = qtyNum * unitFee;
-        const marginRequired = isBorrow ? qtyNum * spot * 1.25 + feesPayable : 0;
+        const unitFee = ticketIsMarket
+          ? Number(marketFee)
+          : Math.max(0.05, Number(ticketRent) || 0);
+        const grossPayout = qtyNum * unitFee;
+        const estCharges = isBorrow ? 0 : Math.min(grossPayout * 0.02, 20);
+        const netPayout = Math.max(0, grossPayout - estCharges);
+        const marginRequired = isBorrow ? qtyNum * spot * 1.25 + grossPayout : 0;
         const shortfall = isBorrow ? Math.max(0, marginRequired - availableFunds) : 0;
         const discountPct = spot > 0 ? Math.max(0, ((spot - unitFee) / spot) * 100) : 0;
         const upfrontPct = spot > 0 ? (unitFee / spot) * 100 : 0;
+        const isAboveBestBid = !isBorrow && !ticketIsMarket && unitFee > Number(marketFee);
         const returnDate =
           ticketTenure === 'series'
             ? orderTicket.item.expiry || TENURE_EXPIRY_MAP.series
             : TENURE_EXPIRY_MAP[ticketTenure];
+
+        const handleQtyChange = (rawVal) => {
+          if (rawVal === '') {
+            setTicketQty('');
+            setQtyClampNotice('');
+            return;
+          }
+          const num = Math.max(1, Math.floor(Number(rawVal) || 1));
+          if (hasHoldingBounds && num > maxFreeQty) {
+            setTicketQty(String(maxFreeQty));
+            setQtyClampNotice(`Only ${maxFreeQty} unpledged shares are available to lend.`);
+          } else {
+            setTicketQty(String(num));
+            setQtyClampNotice('');
+          }
+        };
 
         return (
           <div className="modal-backdrop" onClick={() => setOrderTicket(null)} role="presentation">
@@ -1528,7 +1730,7 @@ export default function ExchangePage({
                     <span className="slb-sym-tag">{orderTicket.item.symbol}</span>
                   </div>
                   <div className="slb-ticket-quote">
-                    <b>{unitFee.toFixed(2)}</b>
+                    <b>₹{unitFee.toFixed(2)}</b>
                     <span className="pos">+0.00 (0.00%)</span>
                     <span className="slb-seg-badge">
                       <span className="status-dot" /> NSE SLB
@@ -1536,7 +1738,7 @@ export default function ExchangePage({
                   </div>
                 </div>
                 <div className="slb-ticket-head-right">
-                  <span className="slb-until-note">Until: on Trade Series</span>
+                  <span className="slb-until-note">Until: {returnDate}</span>
                   <button
                     type="button"
                     className="modal-close slb-close-inline"
@@ -1549,8 +1751,28 @@ export default function ExchangePage({
               </div>
 
               <div className="slb-mode-bar">
-                <div className={`slb-mode-tab ${isBorrow ? 'borrow' : 'rent'}`}>
-                  {isBorrow ? 'Borrow' : orderTicket.mode === 'OFFER' ? 'Make Offer' : 'Rent'}
+                <div className="slb-pricing-tabs">
+                  <button
+                    type="button"
+                    className={`slb-mode-tab-btn ${ticketIsMarket ? 'active' : ''} ${isBorrow ? 'borrow' : ''}`}
+                    onClick={() => {
+                      setTicketIsMarket(true);
+                      setTicketRent(Number(marketFee).toFixed(2));
+                      setTicketError('');
+                    }}
+                  >
+                    Match Best Bid (₹{Number(marketFee).toFixed(2)}/sh)
+                  </button>
+                  <button
+                    type="button"
+                    className={`slb-mode-tab-btn ${!ticketIsMarket ? 'active' : ''} ${isBorrow ? 'borrow' : ''}`}
+                    onClick={() => {
+                      setTicketIsMarket(false);
+                      setTicketError('');
+                    }}
+                  >
+                    Custom Fee
+                  </button>
                 </div>
 
                 <div className="slb-mode-right">
@@ -1560,12 +1782,12 @@ export default function ExchangePage({
                     onClick={() =>
                       setOrderTicket((prev) => ({
                         ...prev,
-                        mode: prev.mode === 'BORROW' ? 'RENT' : 'BORROW',
+                        mode: prev.mode === 'BORROW' ? 'OFFER' : 'BORROW',
                       }))
                     }
                     aria-label="Switch between Rent and Borrow"
                   >
-                    <span className={!isBorrow ? 'active-label' : ''}>Rent</span>
+                    <span className={!isBorrow ? 'active-label' : ''}>Lend</span>
                     <span className={`slb-switch-track ${isBorrow ? 'is-borrow' : ''}`}>
                       <span className="slb-switch-thumb" />
                     </span>
@@ -1584,84 +1806,136 @@ export default function ExchangePage({
                 </div>
               </div>
 
+              {!ticketIsMarket && (
+                <div className="slb-depth-strip">
+                  <span>Top Borrower Bids:</span>
+                  <b>
+                    ₹{Number(marketFee).toFixed(2)} (120 qty) · ₹
+                    {Math.max(0.05, Number(marketFee) - 0.4).toFixed(2)} (300 qty)
+                  </b>
+                </div>
+              )}
+
+              {pledgedQty > 0 && (
+                <div className="slb-split-pill-row">
+                  <span className="slb-split-pill">
+                    <b className="pos">{maxFreeQty} Free</b>
+                    <span>·</span>
+                    <b className="warn-text">{pledgedQty} Pledged for Margin</b>
+                  </span>
+                </div>
+              )}
+
               <form onSubmit={submitTicket}>
                 <div className="slb-tenure-row">
-                  <span className="slb-tenure-label">Shares returned by:</span>
+                  <span className="slb-tenure-label">Tenure:</span>
                   {[
-                    ['series', 'for Series'],
-                    ['month', 'for Month'],
-                    ['long', 'for Long'],
+                    ['series', '1M · 05 Jan'],
+                    ['month', '2M · 02 Feb'],
+                    ['long', '3M · 03 Aug'],
                   ].map(([key, label]) => (
                     <button
                       type="button"
                       key={key}
-                      className={`slb-check-pill ${ticketTenure === key ? 'active' : ''}`}
+                      className={`slb-tenure-pill ${ticketTenure === key ? 'active' : ''}`}
                       onClick={() => setTicketTenure(key)}
                     >
-                      <span className="slb-check-box">
-                        {ticketTenure === key && <Check size={11} strokeWidth={3} />}
-                      </span>
-                      <span>{label}</span>
+                      {label}
                     </button>
                   ))}
                 </div>
 
                 <div className="slb-order-grid">
                   <div className="slb-field">
-                    <label htmlFor="slb-qty-input">Quantity</label>
+                    <label htmlFor="slb-qty-input">
+                      Quantity {hasHoldingBounds ? `(Max ${maxFreeQty})` : ''}
+                    </label>
+                    <div className="slb-input-box slb-stepper-box">
+                      <input
+                        id="slb-qty-input"
+                        type="number"
+                        min="1"
+                        max={hasHoldingBounds ? maxFreeQty : undefined}
+                        step="1"
+                        required
+                        value={ticketQty}
+                        onChange={(e) => handleQtyChange(e.target.value)}
+                      />
+                      <div className="slb-stepper-btns">
+                        <button
+                          type="button"
+                          aria-label="Increase quantity"
+                          onClick={() => handleQtyChange(String(qtyNum + 1))}
+                        >
+                          <ChevronUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Decrease quantity"
+                          onClick={() => handleQtyChange(String(Math.max(1, qtyNum - 1)))}
+                        >
+                          <ChevronDown size={13} />
+                        </button>
+                      </div>
+                    </div>
                     <input
-                      id="slb-qty-input"
-                      type="number"
+                      type="range"
+                      className="slb-slider"
                       min="1"
-                      step="1"
-                      required
-                      value={ticketQty}
-                      onChange={(e) => setTicketQty(e.target.value)}
+                      max={Math.max(1, maxFreeQty)}
+                      value={Math.min(qtyNum, Math.max(1, maxFreeQty))}
+                      onChange={(e) => handleQtyChange(e.target.value)}
+                      aria-label="Quantity slider"
                     />
                   </div>
 
                   <div className="slb-field">
-                    <div className="slb-field-head">
-                      <button
-                        type="button"
-                        className={`slb-inline-check ${ticketIsMarket ? 'active' : ''}`}
-                        onClick={() => setTicketIsMarket((v) => !v)}
-                      >
-                        <span className="slb-check-box">
-                          {ticketIsMarket && <Check size={11} strokeWidth={3} />}
-                        </span>
-                        <span>Market</span>
-                      </button>
-                    </div>
-                    <div className={`slb-input-box ${ticketIsMarket ? 'locked' : ''}`}>
+                    <label>{ticketIsMarket ? 'Best Bid Price' : 'Custom Fee (₹/sh)'}</label>
+                    <div
+                      className={`slb-input-box ${ticketIsMarket ? 'locked' : 'slb-stepper-box'}`}
+                    >
                       {ticketIsMarket ? (
-                        <span className="slb-market-text">Market</span>
+                        <>
+                          <span className="slb-market-text">₹{Number(marketFee).toFixed(2)}</span>
+                          <Lock size={13} className="slb-lock-ico" />
+                        </>
                       ) : (
-                        <input
-                          type="number"
-                          min="0.05"
-                          step="0.05"
-                          required
-                          aria-label="Custom rent per share"
-                          value={ticketRent}
-                          onChange={(e) => setTicketRent(e.target.value)}
-                        />
+                        <>
+                          <input
+                            type="number"
+                            min="0.05"
+                            step="0.05"
+                            required
+                            aria-label="Custom rent per share"
+                            value={ticketRent}
+                            onChange={(e) => setTicketRent(e.target.value)}
+                          />
+                          <div className="slb-stepper-btns">
+                            <button
+                              type="button"
+                              aria-label="Increase rent per share"
+                              onClick={() =>
+                                setTicketRent((v) =>
+                                  Math.max(0.05, (Number(v) || 0) + 0.05).toFixed(2)
+                                )
+                              }
+                            >
+                              <ChevronUp size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Decrease rent per share"
+                              onClick={() =>
+                                setTicketRent((v) =>
+                                  Math.max(0.05, (Number(v) || 0.05) - 0.05).toFixed(2)
+                                )
+                              }
+                            >
+                              <ChevronDown size={13} />
+                            </button>
+                          </div>
+                        </>
                       )}
-                      {ticketIsMarket && <Lock size={13} className="slb-lock-ico" />}
-                    </div>
-                    <div className="slb-pct-chips">
-                      {[2.5, 3.0, 3.5].map((pct) => (
-                        <button
-                          type="button"
-                          key={pct}
-                          onClick={() => {
-                            setTicketIsMarket(false);
-                            setTicketRent(((spot * pct) / 100).toFixed(2));
-                          }}
-                        >
-                          {pct.toFixed(1)}%
-                        </button>
-                      ))}
                     </div>
                   </div>
 
@@ -1677,10 +1951,106 @@ export default function ExchangePage({
                     <button
                       type="submit"
                       disabled={shortfall > 0}
-                      className={`slb-submit-btn ${isBorrow ? 'borrow' : 'rent'}`}
+                      className={`slb-submit-btn ${isBorrow ? 'borrow' : isAboveBestBid ? 'warn-submit' : 'rent'}`}
                     >
-                      {isBorrow ? 'Borrow' : orderTicket.mode === 'OFFER' ? 'Make Offer' : 'Rent'}
+                      {isBorrow
+                        ? 'Borrow'
+                        : isAboveBestBid
+                          ? 'Place Limit Order Anyway'
+                          : `Lend & Earn ₹${formatInr(netPayout)}`}
                     </button>
+                  </div>
+                </div>
+
+                {qtyClampNotice && (
+                  <div className="slb-clamp-helper">{qtyClampNotice}</div>
+                )}
+
+                {pledgedQty > 0 && (
+                  <div className="slb-unpledge-row">
+                    <button
+                      type="button"
+                      className="slb-unpledge-link"
+                      onClick={() => setUnpledgeSheetOpen(true)}
+                    >
+                      Want to lend more? Unpledge shares (takes 1 trading day)
+                    </button>
+                  </div>
+                )}
+
+                {isAboveBestBid && (
+                  <div className="slb-amber-card">
+                    <span>
+                      Above best borrower bid of ₹{Number(marketFee).toFixed(2)} — likely to stay
+                      unmatched.
+                    </span>
+                    <button
+                      type="button"
+                      className="slb-accept-quote-btn"
+                      onClick={() => {
+                        setTicketRent(Number(marketFee).toFixed(2));
+                        setTicketError('');
+                      }}
+                    >
+                      Use ₹{Number(marketFee).toFixed(2)} (Instant Fill)
+                    </button>
+                  </div>
+                )}
+
+                {ticketError && (
+                  <div className="slb-insufficient-row slb-error-banner">
+                    <span>{ticketError}</span>
+                  </div>
+                )}
+
+                {staleQuotePrompt && (
+                  <div className="slb-stale-banner">
+                    <div>
+                      <b>Quote updated on NSE SLB</b>
+                      <span>
+                        Best bid moved from ₹{staleQuotePrompt.oldPrice.toFixed(2)} to ₹
+                        {staleQuotePrompt.newPrice.toFixed(2)} while this ticket was open.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="slb-accept-quote-btn"
+                      onClick={() => {
+                        setTicketIsMarket(false);
+                        setTicketRent(staleQuotePrompt.newPrice.toFixed(2));
+                        finalizeOrderSubmit(
+                          orderTicket.mode,
+                          orderTicket.item,
+                          qtyNum,
+                          staleQuotePrompt.newPrice
+                        );
+                      }}
+                    >
+                      Accept ₹{staleQuotePrompt.newPrice.toFixed(2)} &amp; Submit
+                    </button>
+                  </div>
+                )}
+
+                <div className="slb-payout-card">
+                  <div>
+                    <span>Gross Rental ({qtyNum} × ₹{unitFee.toFixed(2)})</span>
+                    <b>₹{formatInr(grossPayout)}</b>
+                  </div>
+                  <div>
+                    <span>Drass Brokerage</span>
+                    <b className="pos">₹0.00</b>
+                  </div>
+                  {!isBorrow && (
+                    <div>
+                      <span>Est. DP &amp; Exchange Fees</span>
+                      <b>-₹{formatInr(estCharges)}</b>
+                    </div>
+                  )}
+                  <div className="slb-payout-total">
+                    <span>{isBorrow ? 'Borrow Fee + Margin' : 'Est. Net Payout'}</span>
+                    <b className="pos">
+                      ₹{formatInr(isBorrow ? marginRequired : netPayout)}
+                    </b>
                   </div>
                 </div>
 
@@ -1694,9 +2064,8 @@ export default function ExchangePage({
                     </span>
                   ) : (
                     <span>
-                      Earn <b>₹{formatInr(feesPayable)}</b> gross rental income on {qtyNum} shares.
-                      LTP is ₹{formatInr(spot)}; shares remain in your demat under clearing corp
-                      safeguards.
+                      LTP is ₹{formatInr(spot)}; shares remain in your demat under clearing
+                      corporation protection.
                     </span>
                   )}
                 </div>
@@ -1718,31 +2087,23 @@ export default function ExchangePage({
                   </div>
                 )}
 
-                <div className="slb-footer-stats">
-                  <div className="slb-stat-pair">
-                    <span>
-                      {isBorrow ? 'Fees Payable:' : 'Est. Income:'}{' '}
-                      <b>₹{formatInr(feesPayable)}</b>
-                    </span>
-                    {isBorrow && (
+                {isBorrow && (
+                  <div className="slb-footer-stats">
+                    <div className="slb-stat-pair">
+                      <span>
+                        Fees Payable: <b>₹{formatInr(grossPayout)}</b>
+                      </span>
                       <span>
                         Margin: <b>₹{formatInr(marginRequired)}</b>
                       </span>
-                    )}
+                    </div>
+                    <div className="slb-stat-pair">
+                      <span>
+                        Available: <b>₹{formatInr(availableFunds)}</b>
+                      </span>
+                    </div>
                   </div>
-                  <div className="slb-stat-pair">
-                    <span>
-                      Available: <b>₹{formatInr(availableFunds)}</b>
-                    </span>
-                    <button
-                      type="button"
-                      className="slb-est-link"
-                      onClick={() => setTicketEstimatorOpen((v) => !v)}
-                    >
-                      Order Estimator
-                    </button>
-                  </div>
-                </div>
+                )}
 
                 {shortfall > 0 && (
                   <div className="slb-insufficient-row">
@@ -1750,7 +2111,9 @@ export default function ExchangePage({
                     <button
                       type="button"
                       className="slb-add-money-btn"
-                      onClick={() => setAvailableFunds((v) => v + Math.ceil(shortfall / 1000) * 1000 + 5000)}
+                      onClick={() =>
+                        setAvailableFunds((v) => v + Math.ceil(shortfall / 1000) * 1000 + 5000)
+                      }
                     >
                       <Plus size={14} /> Add Money
                     </button>
@@ -1761,6 +2124,61 @@ export default function ExchangePage({
           </div>
         );
       })()}
+
+      {unpledgeSheetOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setUnpledgeSheetOpen(false)}
+          role="presentation"
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="unpledge-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => setUnpledgeSheetOpen(false)}
+              aria-label="Close unpledge info"
+            >
+              <X size={18} />
+            </button>
+            <div className="eyebrow">
+              <span /> MARGIN &amp; PLEDGE RELEASE
+            </div>
+            <h3 id="unpledge-title">Unpledge shares to lend</h3>
+            <p className="modal-desc">
+              Shares pledged as collateral for F&amp;O margin cannot be lent under NSE SLB rules
+              until released. Submitting an unpledge request frees your shares and updates
+              collateral margin on a <b>T+1 trading day</b> settlement cycle.
+            </p>
+            <div className="modal-account-actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setUnpledgeSheetOpen(false)}
+              >
+                Got it
+              </button>
+              <button
+                type="button"
+                className="ex-act-btn"
+                onClick={() => {
+                  setUnpledgeSheetOpen(false);
+                  setOrderTicket(null);
+                  setActiveTab('offer');
+                  notify('Viewing pledged and unencumbered demat holdings.');
+                }}
+              >
+                Go to Pledged Holdings
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

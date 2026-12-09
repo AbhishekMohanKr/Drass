@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import './style.css';
 import ExchangePage from './ExchangePage.jsx';
+import { ReviewerProvider, ReviewerModeToggle } from './ReviewerContext.jsx';
 
 const FAQ_ITEMS = [
   {
@@ -341,14 +342,17 @@ function App() {
   return (
     <>
       {page === 'exchange' ? (
-        <ExchangePage
-          logo={<DrassLogo uid="ex" size={30} />}
-          userEmail={userEmail}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onBackToLanding={goToLanding}
-          onOpenAccountModal={openModal}
-        />
+        <>
+          <ReviewerModeToggle />
+          <ExchangePage
+            logo={<DrassLogo uid="ex" size={30} />}
+            userEmail={userEmail}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onBackToLanding={goToLanding}
+            onOpenAccountModal={openModal}
+          />
+        </>
       ) : (
         <>
           <header>
@@ -992,4 +996,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(
+  <ReviewerProvider>
+    <App />
+  </ReviewerProvider>
+);

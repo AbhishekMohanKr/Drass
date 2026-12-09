@@ -421,10 +421,22 @@ export const BORROW_PICKS_ROWS = [
 
 export const ELIGIBLE_HOLDINGS = [
   {
+    id: 'eh-reliance',
+    name: 'Reliance Industries',
+    symbol: 'RELIANCE',
+    qtyHeld: 100,
+    pledgedQty: 0,
+    spot: 1295.0,
+    bestBid: 18.5,
+    expiry: '5 Jan 2027',
+    days: 27,
+  },
+  {
     id: 'eh-infy',
     name: 'Infosys',
     symbol: 'INFY',
     qtyHeld: 150,
+    pledgedQty: 0,
     spot: 1912.0,
     bestBid: 3.4,
     expiry: '5 Jan 2027',
@@ -435,6 +447,7 @@ export const ELIGIBLE_HOLDINGS = [
     name: 'L&T Finance',
     symbol: 'LTF',
     qtyHeld: 800,
+    pledgedQty: 0,
     spot: 268.6,
     bestBid: 1.67,
     expiry: '5 Jan 2027',
@@ -445,6 +458,7 @@ export const ELIGIBLE_HOLDINGS = [
     name: 'Dixon Technologies',
     symbol: 'DIXON',
     qtyHeld: 25,
+    pledgedQty: 0,
     spot: 14820.0,
     bestBid: 111.0,
     expiry: '2 Feb 2027',
@@ -486,6 +500,35 @@ export const INITIAL_ORDERS = [
     rentPerShare: 98.0,
     status: 'Open on NSE SLB',
     time: '14:22:08',
+  },
+];
+
+export const EOD_UNMATCHED_ORDERS = [
+  {
+    id: 'ord-eod-204',
+    name: 'Kaynes Technology India',
+    symbol: 'KAYNES',
+    expiry: '5 Jan 2027',
+    side: 'OFFER',
+    qty: 40,
+    rentPerShare: 118.5,
+    status: 'Unmatched · EOD Expired (15:30)',
+    time: '15:30:00',
+    unmatched: true,
+    reason: 'No borrower bid matched ₹118.50 before market close; shares remain unencumbered in demat.',
+  },
+  {
+    id: 'ord-eod-203',
+    name: 'Aurionpro Solutions',
+    symbol: 'AURIONPRO',
+    expiry: '5 Jan 2027',
+    side: 'RENT',
+    qty: 120,
+    rentPerShare: 24.0,
+    status: 'Unmatched · EOD Expired (15:30)',
+    time: '15:30:00',
+    unmatched: true,
+    reason: 'Best prevailing borrower bid closed at ₹18.50. Re-offer for next SLB session.',
   },
 ];
 
