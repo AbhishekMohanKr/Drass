@@ -16,6 +16,8 @@ import {
   TrendingUp,
   Check,
   Sparkles,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import './style.css';
 import ExchangePage from './ExchangePage.jsx';
@@ -226,6 +228,7 @@ function App() {
   const [price, setPrice] = useState('1000');
   const [days, setDays] = useState('30');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem('drass_theme') || 'dark');
   const [userEmail, setUserEmail] = useState(() => sessionStorage.getItem('drass_user_email') || '');
   const [page, setPage] = useState(() =>
     window.location.hash === '#exchange' && sessionStorage.getItem('drass_user_email')
@@ -246,6 +249,13 @@ function App() {
   const annualReturn = numPrice > 0 && numDays > 0 ? (numRent / numPrice) * (365 / numDays) * 100 : 0;
 
   const activeStrategy = STRATEGY_CONTENT[tab];
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('drass_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -334,6 +344,8 @@ function App() {
         <ExchangePage
           logo={<DrassLogo uid="ex" size={30} />}
           userEmail={userEmail}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onBackToLanding={goToLanding}
           onOpenAccountModal={openModal}
         />
@@ -362,6 +374,15 @@ function App() {
                 </button>
               </nav>
           <div className="actions">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
             <button type="button" className="login" onClick={() => startFlow('login')}>
               {userEmail ? 'Exchange' : 'Log in'}
             </button>

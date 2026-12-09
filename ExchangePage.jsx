@@ -17,6 +17,8 @@ import {
   ChevronsRight,
   Briefcase,
   ArrowUpRight,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import {
   WATCHLISTS,
@@ -79,7 +81,14 @@ function buildMarketDepth(item) {
   };
 }
 
-export default function ExchangePage({ logo, userEmail, onBackToLanding, onOpenAccountModal }) {
+export default function ExchangePage({
+  logo,
+  userEmail,
+  theme,
+  onToggleTheme,
+  onBackToLanding,
+  onOpenAccountModal,
+}) {
   const [activeTab, setActiveTab] = useState('live'); // 'live' | 'market' | 'offer' | 'borrow' | 'portfolio' | 'orders' | 'past'
   const [watchlistKey, setWatchlistKey] = useState('Nifty 50');
   const [watchlistSearch, setWatchlistSearch] = useState('');
@@ -377,6 +386,15 @@ export default function ExchangePage({ logo, userEmail, onBackToLanding, onOpenA
           </nav>
 
           <div className="ex-top-actions">
+            <button
+              type="button"
+              className="ex-refresh-btn"
+              onClick={onToggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
             <button
               type="button"
               className="ex-refresh-btn"
