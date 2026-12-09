@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" fill="none">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1200" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#10182D"/>
+      <stop offset="1" stop-color="#07151D"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="68" y1="230" x2="156" y2="126" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8DA5FF"/>
+      <stop offset="1" stop-color="#5EEAD4"/>
+    </linearGradient>
+    <linearGradient id="chart" x1="710" y1="312" x2="1082" y2="175" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7189FF"/>
+      <stop offset="1" stop-color="#5EEAD4"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" stroke="#A8B6D7" stroke-opacity=".07"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="430" rx="24" fill="url(#background)"/>
+  <rect width="1200" height="430" rx="24" fill="url(#grid)"/>
+  <path d="M0 360C197 295 281 396 458 333C642 268 775 355 952 287C1065 244 1129 253 1200 221V430H0V360Z" fill="#071015" fill-opacity=".48"/>
+  <rect x="64" y="114" width="88" height="88" rx="24" fill="#162341" stroke="#9CB0FF" stroke-opacity=".45"/>
+  <path d="M82 173L98 147L109 164" stroke="#C5D1FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 173L116 143L134 173" stroke="url(#mark)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="116" cy="143" r="5" fill="#5EEAD4"/>
+  <text x="64" y="256" fill="#F3F6FF" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700">Drass</text>
+  <text x="64" y="300" fill="#A8B6D7" font-family="Arial, Helvetica, sans-serif" font-size="21" letter-spacing="1.5">STOCK LENDING &amp; BORROWING</text>
+  <rect x="64" y="338" width="218" height="34" rx="17" fill="#152B35" stroke="#5EEAD4" stroke-opacity=".45"/>
+  <circle cx="84" cy="355" r="5" fill="#5EEAD4"/>
+  <text x="99" y="360" fill="#C5FFF5" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="600" letter-spacing="1">FRONTEND PROTOTYPE</text>
+  <rect x="566" y="76" width="570" height="278" rx="16" fill="#101A2B" stroke="#8092B6" stroke-opacity=".27"/>
+  <path d="M566 119H1136" stroke="#8092B6" stroke-opacity=".2"/>
+  <circle cx="592" cy="98" r="5" fill="#FF7777"/>
+  <circle cx="610" cy="98" r="5" fill="#F6C96B"/>
+  <circle cx="628" cy="98" r="5" fill="#5EEAD4"/>
+  <text x="674" y="103" fill="#A8B6D7" font-family="Arial, Helvetica, sans-serif" font-size="12" letter-spacing="1">RENTAL MARKET</text>
+  <text x="598" y="153" fill="#F3F6FF" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600">Indicative lending demand</text>
+  <text x="1058" y="153" fill="#A8B6D7" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="end">SAMPLE DATA</text>
+  <path d="M602 190H1100M602 232H1100M602 274H1100M602 316H1100" stroke="#8092B6" stroke-opacity=".15" stroke-dasharray="4 6"/>
+  <path d="M606 294L679 269L746 278L814 222L882 242L954 188L1017 207L1096 165" stroke="url(#chart)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M606 294L679 269L746 278L814 222L882 242L954 188L1017 207L1096 165V316H606V294Z" fill="url(#chart)" fill-opacity=".09"/>
+  <circle cx="1096" cy="165" r="6" fill="#5EEAD4" stroke="#101A2B" stroke-width="3"/>
+  <rect x="566" y="374" width="570" height="1" fill="#8092B6" fill-opacity=".22"/>
+  <text x="566" y="400" fill="#7F8DAA" font-family="Arial, Helvetica, sans-serif" font-size="12">Explore the demo terminal · Compare indicative rates · Track sample orders</text>
+</svg>
