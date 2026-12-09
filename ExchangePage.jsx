@@ -311,7 +311,7 @@ export default function ExchangePage({
   const TENURE_EXPIRY_MAP = {
     series: '05 Jan 2027',
     month: '02 Feb 2027',
-    long: '03 Aug 2027',
+    long: '05 Mar 2027',
   };
 
   const openTicket = (mode, item) => {
@@ -1834,7 +1834,7 @@ export default function ExchangePage({
                   {[
                     ['series', '1M · 05 Jan'],
                     ['month', '2M · 02 Feb'],
-                    ['long', '3M · 03 Aug'],
+                    ['long', '3M · 05 Mar'],
                   ].map(([key, label]) => (
                     <button
                       type="button"
