@@ -87,7 +87,8 @@ function buildMarketDepth(item) {
 
 export default function ExchangePage({
   logo,
-  userEmail,
+  userName = 'Abhishek Mohan',
+  userInitials = 'AM',
   theme,
   onToggleTheme,
   onBackToLanding,
@@ -543,9 +544,9 @@ export default function ExchangePage({
               type="button"
               className="ex-avatar"
               onClick={() => onOpenAccountModal('account')}
-              title={userEmail ? `Signed in as ${userEmail}` : 'Drass account'}
+              title={userName}
             >
-              {(userEmail ? userEmail.slice(0, 2) : 'DR').toUpperCase()}
+              {userInitials}
             </button>
             <ReviewerModeToggle />
           </div>

@@ -221,6 +221,12 @@ function sanitizePositive(value) {
   return value;
 }
 
+const DEFAULT_USER = {
+  name: 'Abhishek Mohan',
+  initials: 'AM',
+  email: 'abhishek.mohan@drass.in',
+};
+
 function App() {
   const [tab, setTab] = useState('lend');
   const [openFaq, setOpenFaq] = useState(0);
@@ -230,14 +236,10 @@ function App() {
   const [days, setDays] = useState('30');
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('drass_theme') || 'dark');
-  const [userEmail, setUserEmail] = useState(() => sessionStorage.getItem('drass_user_email') || '');
   const [page, setPage] = useState(() =>
-    window.location.hash === '#exchange' && sessionStorage.getItem('drass_user_email')
-      ? 'exchange'
-      : 'landing'
+    window.location.hash === '#exchange' ? 'exchange' : 'landing'
   );
-  const [modalMode, setModalMode] = useState(null); // 'login' | 'open' | 'account' | 'terms' | 'support' | null
-  const [formEmail, setFormEmail] = useState('');
+  const [modalMode, setModalMode] = useState(null); // 'account' | 'terms' | 'support' | null
 
   const numQty = Math.max(0, Number(qty) || 0);
   const numRent = Math.max(0, Number(rent) || 0);
@@ -272,20 +274,14 @@ function App() {
   useEffect(() => {
     const onHashChange = () => {
       if (window.location.hash === '#exchange') {
-        if (userEmail) {
-          setPage('exchange');
-        } else {
-          window.location.hash = 'top';
-          setPage('landing');
-          setModalMode('login');
-        }
+        setPage('exchange');
       } else {
         setPage('landing');
       }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [userEmail]);
+  }, []);
 
   const goToExchange = () => {
     window.location.hash = 'exchange';
@@ -306,22 +302,6 @@ function App() {
     setMenuOpen(false);
   };
 
-  const startFlow = (mode = 'open') => {
-    if (userEmail) {
-      goToExchange();
-    } else {
-      openModal(mode);
-    }
-  };
-
-  const handleSignOut = () => {
-    sessionStorage.removeItem('drass_user_email');
-    setUserEmail('');
-    setFormEmail('');
-    setModalMode(null);
-    goToLanding();
-  };
-
   const applyPreset = (preset) => {
     setQty(String(preset.qty));
     setPrice(String(preset.price));
@@ -329,22 +309,13 @@ function App() {
     setRent(String(preset.rent));
   };
 
-  const handleModalSubmit = (e) => {
-    e.preventDefault();
-    const cleaned = formEmail.trim();
-    if (!cleaned) return;
-    sessionStorage.setItem('drass_user_email', cleaned);
-    setUserEmail(cleaned);
-    setModalMode(null);
-    goToExchange();
-  };
-
   return (
     <>
       {page === 'exchange' ? (
         <ExchangePage
           logo={<DrassLogo uid="ex" size={30} />}
-          userEmail={userEmail}
+          userName={DEFAULT_USER.name}
+          userInitials={DEFAULT_USER.initials}
           theme={theme}
           onToggleTheme={toggleTheme}
           onBackToLanding={goToLanding}
@@ -369,9 +340,9 @@ function App() {
                 <button
                   type="button"
                   className="mobile-login"
-                  onClick={() => startFlow('login')}
+                  onClick={goToExchange}
                 >
-                  {userEmail ? 'Open Exchange' : 'Log in'}
+                  Go to Terminal
                 </button>
               </nav>
           <div className="actions">
@@ -384,11 +355,8 @@ function App() {
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button type="button" className="login" onClick={() => startFlow('login')}>
-              {userEmail ? 'Exchange' : 'Log in'}
-            </button>
-            <button type="button" className="nav-btn" onClick={() => startFlow('open')}>
-              {userEmail ? 'Go to Terminal' : 'Open account'} <ArrowRight size={15} />
+            <button type="button" className="nav-btn" onClick={goToExchange}>
+              Go to Terminal <ArrowRight size={15} />
             </button>
             <button
               type="button"
@@ -435,7 +403,7 @@ function App() {
                 </div>
               </div>
               <div className="hero-actions">
-                <button type="button" className="primary" onClick={() => startFlow('open')}>
+                <button type="button" className="primary" onClick={goToExchange}>
                   Start renting <ArrowUpRight size={18} />
                 </button>
                 <a className="text-link" href="#how">
@@ -675,7 +643,7 @@ function App() {
                 </div>
               ))}
             </div>
-            <button type="button" className="panel-link" onClick={() => startFlow('open')}>
+            <button type="button" className="panel-link" onClick={goToExchange}>
               <span>{activeStrategy.cta}</span>
               <ArrowUpRight size={17} />
             </button>
@@ -838,8 +806,8 @@ function App() {
             </h2>
             <p>Unlock an extra stream of income without selling your long-term holdings.</p>
           </div>
-          <button type="button" className="primary" onClick={() => startFlow('open')}>
-            Open a Drass account <ArrowUpRight size={18} />
+          <button type="button" className="primary" onClick={goToExchange}>
+            Go to Terminal <ArrowUpRight size={18} />
           </button>
         </section>
       </main>
@@ -895,53 +863,18 @@ function App() {
               <X size={18} />
             </button>
 
-            {(modalMode === 'open' || modalMode === 'login') && (
-              <>
-                <div className="eyebrow">
-                  <span /> {modalMode === 'open' ? 'GET STARTED WITH DRASS' : 'DRASS CLIENT ACCESS'}
-                </div>
-                <h3 id="modal-title">
-                  {modalMode === 'open' ? 'Open your Drass SLBM account' : 'Log in to Drass'}
-                </h3>
-                <form className="modal-form" onSubmit={handleModalSubmit}>
-                  <p className="modal-desc">
-                    {modalMode === 'open'
-                      ? 'Enter your email to open your Drass SLBM account and launch the Exchange terminal.'
-                      : 'Enter your email to sign in and open the Drass SLBM Exchange.'}
-                  </p>
-                  <label>
-                    Email address
-                    <input
-                      type="email"
-                      required
-                      placeholder="you@example.com"
-                      value={formEmail}
-                      onChange={(e) => setFormEmail(e.target.value)}
-                    />
-                  </label>
-                  <button type="submit" className="primary modal-submit">
-                    {modalMode === 'open' ? 'Continue to Exchange' : 'Log in & Open Exchange'}
-                    <ArrowRight size={16} />
-                  </button>
-                </form>
-              </>
-            )}
-
             {modalMode === 'account' && (
               <>
                 <div className="eyebrow">
-                  <span /> DRASS SESSION
+                  <span /> DRASS ACCOUNT
                 </div>
-                <h3 id="modal-title">Signed in to Drass</h3>
+                <h3 id="modal-title">{DEFAULT_USER.name}</h3>
                 <p className="modal-desc">
-                  Active SLBM session for <b>{userEmail}</b> on Zanskar Securities × Nubra.
+                  Active SLBM profile ({DEFAULT_USER.email}) on Zanskar Securities × Nubra.
                 </p>
                 <div className="modal-account-actions">
                   <button type="button" className="primary" onClick={() => setModalMode(null)}>
                     Back to Exchange
-                  </button>
-                  <button type="button" className="ex-act-btn neg-act" onClick={handleSignOut}>
-                    Sign out
                   </button>
                 </div>
               </>
