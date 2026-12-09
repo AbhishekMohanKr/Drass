@@ -33,7 +33,7 @@ import {
   EOD_UNMATCHED_ORDERS,
   PAST_ORDERS,
 } from './exchangeData.js';
-import { useReviewer } from './ReviewerContext.jsx';
+import { useReviewer, ReviewerModeToggle } from './ReviewerContext.jsx';
 
 function formatInr(n, decimals = 2) {
   return Number(n || 0).toLocaleString('en-IN', {
@@ -547,6 +547,7 @@ export default function ExchangePage({
             >
               {(userEmail ? userEmail.slice(0, 2) : 'DR').toUpperCase()}
             </button>
+            <ReviewerModeToggle />
           </div>
         </div>
       </header>
