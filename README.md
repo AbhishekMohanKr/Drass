@@ -1,7 +1,5 @@
-# Drass
-
 <p align="center">
-  <img src="assets/drass-readme.svg" alt="Drass stock lending and borrowing prototype with an illustrative market chart" width="100%" />
+  <img src="assets/drass-readme.svg" alt="Drass, a stock lending and borrowing prototype, with an illustrative market chart" width="100%" />
 </p>
 
 <p align="center">
@@ -10,46 +8,47 @@
   <img src="https://img.shields.io/badge/Lucide-Icons-F06B5D?logo=lucide&logoColor=white" alt="Lucide icons" />
 </p>
 
-Drass is a frontend prototype for a Stock Lending and Borrowing (SLBM) experience. It demonstrates how investors could explore lending demand, compare indicative rental rates, and manage lending or borrowing activity through an exchange-style terminal.
+# Drass
 
-> **Prototype notice:** This repository contains a user-interface demo, not a live brokerage or exchange integration. Authentication, account activation, orders, portfolio positions, and market activity are simulated in the browser. Do not use the displayed data or calculations to make investment decisions.
+Drass is a frontend prototype exploring Stock Lending and Borrowing (SLBM). It pairs a product overview for lenders and borrowers with an exchange-style terminal for browsing indicative demand, comparing rental rates, and exploring order and portfolio workflows.
 
-## Features
+**Live demo:** [drass-ashy.vercel.app](https://drass-ashy.vercel.app)
 
-- Product overview with lender and borrower explanations, an SLBM return calculator, and FAQs.
-- Exchange-style terminal with watchlists, live-demand and market-watch tables, offer and borrow flows, a rental portfolio, and order views.
-- Search and filtering, light and dark themes, and responsive navigation.
-- Sample market and portfolio data, with optional spot quote refresh support for a separately implemented API.
+> [!IMPORTANT]
+> **Demo only.** This project does not connect to a broker, exchange, depository, or clearing corporation. Sign-in, account activation, orders, portfolio changes, and market activity are simulated. Market values and calculations are illustrative, not investment advice.
 
-## Run locally
+## Explore
+
+- **Overview:** SLBM explanations, a rental-return calculator, and frequently asked questions.
+- **Terminal:** Watchlists, live-demand and market-watch screens, make-offer and borrow flows, rental portfolio, order book, and past orders.
+- **Interaction:** Search and filtering, light and dark themes, responsive navigation, and simulated order actions.
+- **Market data:** Bundled sample quotes by default, with a hook for an optional live-quote API.
+
+## Get started
 
 ### Requirements
 
 - Node.js 20.19+ or 22.12+.
 - npm.
 
-### Setup
+### Install and run
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite in your terminal.
+Open the local address printed by Vite. The repository currently defines a development-server script only; it does not define build, test, or lint scripts.
 
-## Demo behavior and data
+## Demo data and state
 
-The landing page's login and account-opening forms accept an email address to enter the demo terminal; they do not verify identity or create an account. The email is kept in `sessionStorage`, and the selected theme is kept in `localStorage`.
+The landing page accepts an email address to enter the terminal. This is a demo gate, not authentication: the email is stored in `sessionStorage` and is not verified. The theme preference is stored in `localStorage`.
 
-Watchlists, demand, market-watch rows, holdings, and past orders are defined as sample data in [`exchangeData.js`](./exchangeData.js). New orders, portfolio updates, recalls, and cancellations update in-memory React state and are not persisted to a server.
+Sample watchlists, market rows, eligible holdings, and past orders live in [`exchangeData.js`](./exchangeData.js). Orders, cancellations, recalls, and portfolio updates are held in React state and are not saved to a backend; refreshing the page resets the simulated activity.
 
-The terminal requests spot quotes from:
+## Optional quote API
 
-```text
-GET /api/live-quotes?symbols=SYMBOL1,SYMBOL2
-```
-
-For live quote state, the response is expected to be JSON in this shape:
+The terminal requests spot quotes from `GET /api/live-quotes`, passing a comma-separated, URL-encoded `symbols` query parameter. A successful response should look like this:
 
 ```json
 {
@@ -61,21 +60,24 @@ For live quote state, the response is expected to be JSON in this shape:
 }
 ```
 
-No API server or Vite proxy for this endpoint is included. When the request is unavailable or the response is not successful, the interface uses its bundled sample quotes. The sample values are illustrative and may be stale.
+The app refreshes quotes every 30 seconds and also provides a manual refresh action. This repository does not include the API server or configure a Vite proxy for it. If the endpoint is unavailable or returns an unsuccessful response, the UI falls back to bundled sample quotes.
 
-## Project structure
+## Project map
 
-- `src.jsx` - landing page, navigation, calculator, theme, and demo sign-in flow.
-- `ExchangePage.jsx` - exchange terminal and simulated trading workflows.
-- `exchangeData.js` - sample market, watchlist, portfolio, and order data.
-- `style.css` - application styles and theme definitions.
-- `index.html` - document shell and page metadata.
-- `vite.config.js` - Vite development server configuration.
+| File | Purpose |
+| --- | --- |
+| [`src.jsx`](./src.jsx) | Overview page, calculator, theme, navigation, and demo sign-in |
+| [`ExchangePage.jsx`](./ExchangePage.jsx) | Exchange terminal and simulated workflows |
+| [`exchangeData.js`](./exchangeData.js) | Sample quotes, watchlists, holdings, and orders |
+| [`style.css`](./style.css) | Layout, responsive styles, and themes |
+| [`index.html`](./index.html) | HTML shell, page metadata, and favicon |
+| [`vite.config.js`](./vite.config.js) | Vite development-server configuration |
+| [`assets/drass-readme.svg`](./assets/drass-readme.svg) | README cover illustration |
 
-## Technology
+## Stack
 
-React, Vite, and Lucide icons.
+React · Vite · Lucide React
 
-## Disclaimer
+## Important note
 
-Drass is presented as an interface prototype. It does not place or route orders, provide verified market data, or establish a brokerage, depository, or exchange account. SLBM availability, eligibility, charges, settlement, and regulatory requirements depend on the applicable broker, exchange, clearing corporation, and current rules. Verify all details with the relevant regulated provider before acting.
+This prototype does not place or route real orders, provide verified market data, or open a financial account. SLBM eligibility, rates, charges, settlement, and regulatory requirements depend on the relevant regulated provider and current rules. Verify all details with that provider before taking action.
